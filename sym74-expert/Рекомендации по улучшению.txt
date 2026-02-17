@@ -1,0 +1,207 @@
+Отличная задача! Ваш подход к дообучению модели очень системный. Я проанализировал ваш файл `sym74expert.dockerfile` и вот моя оценка:
+
+## ✅ **Что сделано хорошо:**
+
+1. **Структурированный подход** - вы разбили документацию на логические блоки (маршрутизация, контроллеры, шаблоны и т.д.)
+2. **Ключевые разделы Symfony** - охвачены все основные компоненты для миграции
+3. **Формат SYSTEM/PARAMETER/MESSAGE** - соответствует формату Ollama Modelfile
+4. **Версионная специфичность** - акцент на Symfony 7.4 с указанием новых возможностей
+
+## ⚠️ **Что можно улучшить:**
+
+### 1. **Добавить практические примеры миграции**
+Документация хороша, но для задачи миграции нужны конкретные примеры изменений:
+
+```dockerfile
+MESSAGE user """
+Примеры изменений при миграции с Symfony 5.0.2 на 7.4:
+
+1. Обновление конфигурации маршрутов:
+   Symfony 5: routes.yaml с аннотациями или yaml
+   Symfony 7: #[Route] атрибуты (рекомендуется)
+   
+   Пример конвертации:
+   // Было в annotations.yaml:
+   /**
+    * @Route("/product/{id}", name="product_show")
+    */
+   
+   // Стало:
+   #[Route('/product/{id}', name: 'product_show')]
+"""
+
+MESSAGE user """
+2. Изменения в сервисах:
+   Symfony 5: services.yaml с явным tag'гированием
+   Symfony 7: использование #[Autoconfigure], #[AsCommand] и др.
+   
+   Пример:
+   // Было в services.yaml:
+   App\Command\ImportCommand:
+       tags: ['console.command']
+   
+   // Стало в классе:
+   #[AsCommand(name: 'app:import')]
+   class ImportCommand extends Command { ... }
+"""
+```
+
+### 2. **Добавить раздел по breaking changes**
+Symfony 5 → 7 имеет множество breaking changes:
+
+```dockerfile
+MESSAGE user """
+Критические изменения Symfony 5 → 7:
+
+1. Удаление поддержки устаревшего кода:
+   - Удалены ContainerAwareCommand, ContainerAwareInterface
+   - Удалены legacy form themes (bootstrap_3, foundation_5)
+   - Удален YamlFileLoader (используйте #[Route] атрибуты)
+
+2. Изменения в конфигурации:
+   - framework.session.handler_id теперь обязателен
+   - Удалена поддержка XML формата маршрутов (7.4)
+   - Изменения в конфигурации безопасности
+"""
+```
+
+### 3. **Добавить раздел "Автоматическая миграция"**
+Для AI-агентов полезно знать инструменты миграции:
+
+```dockerfile
+MESSAGE user """
+Инструменты для автоматической миграции:
+
+1. Rector для Symfony:
+   php rector.phar process src --set symfony52
+   php rector.phar process src --set symfony60
+   (постепенно до symfony74)
+
+2. Команды для проверки:
+   php bin/console debug:container --deprecations
+   php bin/console lint:container
+   php bin/console lint:twig
+
+3. Полезные пакеты:
+   composer require symfony/upgrade-fixer
+   composer require rector/rector --dev
+"""
+```
+
+### 4. **Структурировать по задачам AI-агентов**
+Поскольку цель - создание AI-агентов для миграции, добавьте:
+
+```dockerfile
+MESSAGE user """
+Роли AI-агентов для миграции Symfony:
+
+1. **Анализатор кода** - ищет устаревшие конструкции
+   - Поиск @Route аннотаций
+   - Поиск ContainerAware
+   - Поиск устаревших сервисных тегов
+
+2. **Конвертер конфигурации** - преобразует конфиги
+   - YAML → PHP атрибуты
+   - services.yaml → #[Autoconfigure]
+   - security.yaml обновление
+
+3. **Тестовый агент** - проверяет работоспособность
+   - Запуск тестов после миграции
+   - Проверка deprecation warnings
+   - Валидация контейнера
+"""
+```
+
+### 5. **Добавить примеры реального кода**
+Вместо только документации - добавьте реальные файлы:
+
+```dockerfile
+MESSAGE user """
+Пример полного контроллера Symfony 7.4:
+
+<?php
+// src/Controller/ProductController.php
+
+namespace App\Controller;
+
+use App\Entity\Product;
+use App\Form\ProductType;
+use App\Repository\ProductRepository;
+use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Routing\Attribute\Route;
+
+#[Route('/product')]
+class ProductController extends AbstractController
+{
+    public function __construct(
+        private ProductRepository $repository,
+        private EntityManagerInterface $em,
+    ) {}
+    
+    #[Route('/', name: 'product_index', methods: ['GET'])]
+    public function index(): Response
+    {
+        return $this->render('product/index.html.twig', [
+            'products' => $this->repository->findAll(),
+        ]);
+    }
+    
+    #[Route('/new', name: 'product_new', methods: ['GET', 'POST'])]
+    public function new(Request $request): Response
+    {
+        $product = new Product();
+        $form = $this->createForm(ProductType::class, $product);
+        $form->handleRequest($request);
+        
+        if ($form->isSubmitted() && $form->isValid()) {
+            $this->em->persist($product);
+            $this->em->flush();
+            
+            return $this->redirectToRoute('product_index');
+        }
+        
+        return $this->render('product/new.html.twig', [
+            'form' => $form,
+        ]);
+    }
+}
+"""
+```
+
+## 📋 **Рекомендации по структуре Modelfile:**
+
+1. **Секция 1:** Общая информация о Symfony 7.4
+2. **Секция 2:** Breaking changes Symfony 5 → 7
+3. **Секция 3:** Практические примеры миграции
+4. **Секция 4:** Инструменты автоматизации
+5. **Секция 5:** Структура AI-агентов для миграции
+6. **Секция 6:** Примеры кода Symfony 7.4
+7. **Секция 7:** Тестирование после миграции
+
+## 🔧 **Дополнительные параметры:**
+
+```dockerfile
+# Уменьшить temperature для более предсказуемых ответов
+PARAMETER temperature 0.1
+
+# Увеличить контекст для больших примеров кода
+PARAMETER num_ctx 8192
+
+# Добавить системную инструкцию для агента миграции
+SYSTEM "Ты - эксперт по миграции Symfony с 5.0.2 на 7.4.12. Твоя задача - анализировать код, находить устаревшие конструкции и предлагать конкретные изменения. Отвечай структурированно, с примерами кода."
+```
+
+## 🎯 **Итог:**
+
+Ваш текущий файл - отличная основа! Добавьте:
+1. Практические примеры миграции
+2. Специфичные breaking changes
+3. Инструменты автоматизации
+4. Конкретные примеры кода Symfony 7.4
+5. Структуру для AI-агентов
+
+Это сделает модель более эффективной для конкретной задачи миграции. Хотите, чтобы я помог сформировать полный Modelfile с этими дополнениями?
+

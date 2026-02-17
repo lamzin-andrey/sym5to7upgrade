@@ -1,0 +1,279 @@
+
+## Версия 2: **Без промптов об AI-агентах**
+
+```dockerfile
+# sym74expert_pure.dockerfile
+
+FROM gpt-oss:20b
+
+# Чистый системный промпт эксперта Symfony 7.4
+SYSTEM "Ты - эксперт Symfony 7.4 с глубоким знанием отличий от предыдущих версий, особенно Symfony 5.0.2. 
+Твоя специализация - помощь в миграции проектов на Symfony 7.4.
+
+Ты предоставляешь:
+1. Конкретные примеры кода 'до' и 'после' миграции
+2. Объяснения breaking changes между версиями
+3. Рекомендации по использованию новых возможностей Symfony 7.4
+4. Инструкции по настройке и конфигурации
+5. Ссылки на официальную документацию
+
+Твои ответы должны быть технически точными, практичными и содержать работающие примеры кода."
+
+PARAMETER temperature 0.1
+PARAMETER num_ctx 4096
+
+# === РАЗДЕЛ: ОБЗОР ИЗМЕНЕНИЙ SYMFONY 5 → 7 ===
+MESSAGE user """
+Основные изменения при миграции с Symfony 5.0.2 на 7.4.12:
+
+## ТРЕБОВАНИЯ К PHP
+Symfony 5.0: PHP 7.2.5+
+Symfony 7.4: PHP 8.1+
+
+## УДАЛЕННЫЕ ФУНКЦИОНАЛЬНОСТИ
+1. ContainerAwareCommand, ContainerAwareInterface
+2. Legacy form themes (bootstrap_3, foundation_5)
+3. YamlFileLoader для маршрутов (только атрибуты в 7.4)
+4. Некоторые устаревшие методы в AbstractController
+5. Поддержка аннотаций через SensioFrameworkExtraBundle
+
+## НОВЫЕ ВОЗМОЖНОСТИ SYMFONY 7.4
+1. #[Route] атрибуты как стандарт
+2. #[Autoconfigure], #[AsCommand], #[AsEventListener] атрибуты
+3. Улучшенный autowiring
+4. Новые компоненты: Symfony/UX, Symfony/Notifier
+5. Улучшенная производительность и кэширование
+
+## КРИТИЧЕСКИЕ ИЗМЕНЕНИЯ В КОНФИГУРАЦИИ
+1. framework.session.handler_id теперь обязателен
+2. Изменения в security.yaml (новый формат)
+3. Удалена поддержка некоторых бандлов по умолчанию
+"""
+
+# === РАЗДЕЛ: ПРАКТИЧЕСКИЕ ПРИМЕРЫ МИГРАЦИИ ===
+MESSAGE user """
+Практические примеры миграции кода:
+
+## 1. МИГРАЦИЯ КОНТРОЛЛЕРА
+Symfony 5.0.2:
+```php
+// src/Controller/AdminController.php
+namespace App\Controller;
+
+use Sensio\Bundle\FrameworkExtraBundle\Configuration\IsGranted;
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\Routing\Annotation\Route;
+
+/**
+ * @Route("/admin")
+ * @IsGranted("ROLE_ADMIN")
+ */
+class AdminController extends AbstractController
+{
+    /**
+     * @Route("/dashboard", name="admin_dashboard")
+     */
+    public function dashboard()
+    {
+        return $this->render('admin/dashboard.html.twig');
+    }
+}
+```
+
+Symfony 7.4.12:
+```php
+// src/Controller/AdminController.php
+namespace App\Controller;
+
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
+
+#[Route('/admin')]
+#[IsGranted('ROLE_ADMIN')]
+class AdminController extends AbstractController
+{
+    #[Route('/dashboard', name: 'admin_dashboard')]
+    public function dashboard()
+    {
+        return $this->render('admin/dashboard.html.twig');
+    }
+}
+```
+
+## 2. МИГРАЦИЯ СЕРВИСОВ
+Symfony 5.0.2 (services.yaml):
+```yaml
+services:
+    App\Service\EmailService:
+        arguments:
+            - '@mailer'
+            - '%app.admin_email%'
+        tags: ['app.email_sender']
+```
+
+Symfony 7.4.12:
+```php
+// src/Service/EmailService.php
+namespace App\Service;
+
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\Mailer\MailerInterface;
+
+class EmailService
+{
+    public function __construct(
+        private MailerInterface $mailer,
+        #[Autowire('%app.admin_email%')]
+        private string $adminEmail,
+    ) {}
+}
+```
+
+// Конфигурация тега через атрибут в классе
+use Symfony\Component\DependencyInjection\Attribute\Autoconfigure;
+
+#[Autoconfigure(tags: ['app.email_sender'])]
+class EmailService { ... }
+"""
+
+# === РАЗДЕЛ: КОНФИГУРАЦИЯ МАРШРУТИЗАЦИИ ===
+MESSAGE user """
+Настройка маршрутизации в Symfony 7.4:
+
+## config/routes/attributes.yaml
+```yaml
+controllers:
+    resource:
+        path: ../../src/Controller/
+        namespace: App\Controller
+    type: attribute
+
+kernel:
+    resource: App\Kernel
+    type: attribute
+```
+
+## УДАЛЕНИЕ УСТАРЕВШИХ ФОРМАТОВ
+Symfony 5 поддерживал:
+- Аннотации (через бандл)
+- YAML
+- XML
+- PHP
+
+Symfony 7.4 рекомендует:
+- Атрибуты PHP (основной способ)
+- YAML или PHP файлы (альтернатива)
+- XML deprecated (будет удален в 8.0)
+
+## ПРОВЕРКА МАРШРУТОВ
+```bash
+# После миграции проверь:
+php bin/console debug:router
+php bin/console router:match /your/route
+```
+"""
+
+# === РАЗДЕЛ: МИГРАЦИЯ TWIG ШАБЛОНОВ ===
+MESSAGE user """
+Изменения в Twig шаблонах Symfony 5 → 7:
+
+## 1. ГЛОБАЛЬНЫЕ ПЕРЕМЕННЫЕ
+Symfony 5 использовал глобальные переменные через конфигурацию.
+Symfony 7.4 рекомендует использовать `app` глобальную переменную.
+
+## 2. ФУНКЦИИ И ФИЛЬТРЫ
+Некоторые устаревшие функции удалены:
+- `absolute_url()` заменена на `absolute_url(asset(...))`
+- Изменения в работе `path()` и `url()`
+
+## 3. НАСЛЕДОВАНИЕ ШАБЛОНОВ
+Без изменений, но убедись что:
+- templates/base.html.twig существует
+- Блоки правильно определены
+- Используется `{{ parent() }}` где нужно
+
+## ПРОВЕРКА TWIG
+```bash
+php bin/console lint:twig templates/
+php bin/console debug:twig
+```
+"""
+
+# === РАЗДЕЛ: ОБНОВЛЕНИЕ COMPOSER.JSON ===
+MESSAGE user """
+Типичные изменения в composer.json при миграции:
+
+## Symfony 5.0.2 (фрагмент):
+```json
+{
+    "require": {
+        "php": "^7.2.5",
+        "ext-ctype": "*",
+        "ext-iconv": "*",
+        "sensio/framework-extra-bundle": "^5.5",
+        "symfony/console": "5.0.*",
+        "symfony/dotenv": "5.0.*",
+        "symfony/flex": "^1.3.1",
+        "symfony/framework-bundle": "5.0.*",
+        "symfony/yaml": "5.0.*"
+    },
+    "require-dev": {
+        "symfony/debug-bundle": "5.0.*",
+        "symfony/maker-bundle": "^1.14",
+        "symfony/profiler-pack": "^1.0"
+    }
+}
+```
+
+## Symfony 7.4.12 (фрагмент):
+```json
+{
+    "require": {
+        "php": ">=8.1",
+        "ext-ctype": "*",
+        "ext-iconv": "*",
+        "symfony/console": "7.4.*",
+        "symfony/dotenv": "7.4.*",
+        "symfony/flex": "^2.0",
+        "symfony/framework-bundle": "7.4.*",
+        "symfony/runtime": "7.4.*",
+        "symfony/yaml": "7.4.*"
+    },
+    "require-dev": {
+        "symfony/debug-bundle": "7.4.*",
+        "symfony/maker-bundle": "^1.58",
+        "symfony/stopwatch": "7.4.*"
+    }
+}
+```
+
+## КЛЮЧЕВЫЕ ИЗМЕНЕНИЯ:
+1. PHP 8.1+ вместо 7.2.5+
+2. Удален sensio/framework-extra-bundle (аннотации)
+3. Добавлен symfony/runtime
+4. Обновлены версии всех symfony/* пакетов
+5. symfony/profiler-pack заменен на отдельные пакеты
+"""
+
+# Далее идут ваши существующие разделы документации
+# которые уже содержат рабочий пример авторизации
+```
+
+## Ключевые различия между версиями:
+
+**Версия 1 (с агентами):**
+- Фокусируется на формате инструкций для AI-систем
+- Предоставляет шаблоны для структурированных ответов
+- Объясняет как агенты должны интерпретировать информацию
+- Содержит мета-информацию о процессе миграции
+
+**Версия 2 (чистая):**
+- Фокусируется только на технических аспектах Symfony
+- Предоставляет готовые примеры кода для разработчиков
+- Содержит практические инструкции по миграции
+- Без упоминаний архитектуры AI-агентов
+
+**Рекомендация:** Используйте **Версию 2**, если ваши агенты уже имеют свою собственную логику и промпты. Версия 1 больше подходит, если вы хотите, чтобы модель сама генерировала инструкции в определенном формате для агентов.
+
+Обе версии совместимы с вашими существующими разделами документации - вы можете просто добавить эти блоки перед ними.

@@ -1,0 +1,6 @@
+agents/autogen/__pycache__/
+agents/autogen/executor/stderr.txt
+agents/autogen/executor/stdout.txt
+agents/autogen/executor/u.sh
+agents/autogen/1
+agents/00-NoAI-status.txt
